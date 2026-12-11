@@ -38,7 +38,8 @@ from app.api.models import (
     QueryRequest, QueryResponse, SourceDocument,
     IngestRequest, IngestResponse,
     HealthResponse, ComponentStatus,
-    LLMProvider, AnalysisRequest, AnalysisResponse, AIStatusResponse
+    LLMProvider, AnalysisRequest, AnalysisResponse, AIStatusResponse,
+    ReplyRequest, ReplyResponse,
 )
 from app.rag.retriever import Retriever
 from app.rag.llm_connector import LLMConnector
@@ -382,6 +383,34 @@ async def analyze_document(request: Request, analysis_request: AnalysisRequest):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+
+@app.post("/api/reply", response_model=ReplyResponse, tags=["AI"])
+@limiter.limit("10/minute")
+async def draft_customer_reply(request: Request, reply_request: ReplyRequest):
+    """
+    Turn a grounded answer into a friendly, ready-to-send message for the customer.
+
+    The model only sees the verified answer (not raw documents), so it can
+    change the tone but not the facts.
+    """
+    start_time = time.time()
+    try:
+        llm = get_llm(reply_request.provider.value)
+        reply = llm.draft_customer_reply(
+            reply_request.question, reply_request.answer, reply_request.channel.value
+        )
+        if reply.startswith("Error"):
+            raise HTTPException(status_code=502, detail=reply)
+        return ReplyResponse(
+            reply=reply,
+            channel=reply_request.channel,
+            processing_time_ms=round((time.time() - start_time) * 1000, 2),
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Reply drafting failed: {str(e)}")
 
 
 @app.get("/api/ai-status", response_model=AIStatusResponse, tags=["AI"])

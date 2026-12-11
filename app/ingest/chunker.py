@@ -85,7 +85,10 @@ class TextChunker:
         if not text or len(text) <= self.chunk_size:
             return [text] if text else []
         
-        return self._recursive_split(text, self.separators)
+        # Split first, then add overlap exactly once. Applying overlap inside
+        # the recursion compounded it: sub-chunks got overlap, then the parent
+        # level added overlap again, repeating the same sentence 2-3 times.
+        return self._apply_overlap(self._recursive_split(text, self.separators))
     
     def _recursive_split(self, text: str, separators: List[str]) -> List[str]:
         """
@@ -134,8 +137,7 @@ class TextChunker:
         if current_chunk.strip():
             chunks.append(current_chunk.strip())
         
-        # Apply overlap
-        return self._apply_overlap(chunks)
+        return chunks
     
     def _hard_split(self, text: str) -> List[str]:
         """

@@ -32,13 +32,18 @@ function HowItWorks({ onTryIt }) {
     const everydaySteps = [
         { n: '1', title: 'A question', sub: 'asked in plain English' },
         { n: '2', title: 'Finds the answer', sub: 'in your own documents', accent: true },
-        { n: '3', title: 'Clear reply', sub: 'with the source shown', accent: true },
+        { n: '3', title: 'Clear answer', sub: 'with the source shown', accent: true },
+        { n: '4', title: 'Ready to send', sub: 'as a friendly text or email', accent: true },
     ]
 
     const fits = [
         {
             title: 'On the phone & front desk',
             body: 'Answer customer questions on the spot — pricing, scheduling, what a service includes — without putting them on hold.',
+        },
+        {
+            title: 'Reply to customers in one click',
+            body: 'Turn any answer into a warm text or email for the homeowner, with the same facts in friendlier words, ready to copy and send.',
         },
         {
             title: 'New team members',
@@ -100,7 +105,8 @@ function HowItWorks({ onTryIt }) {
                 </div>
                 <p className="hiw-lane-desc">
                     Anyone on the team types a question the way they'd say it out loud. The assistant
-                    looks it up in your documents and replies in plain language.
+                    looks it up in your documents, replies in plain language, and can turn that answer
+                    into a friendly message for the customer.
                 </p>
                 <Flow steps={everydaySteps} />
             </section>

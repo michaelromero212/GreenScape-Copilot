@@ -84,3 +84,27 @@ export async function getStats() {
 
     return response.json();
 }
+
+/**
+ * Turn a grounded answer into a friendly, ready-to-send customer message
+ * @param {string} question - The customer's original question
+ * @param {string} answer - The grounded answer to rewrite
+ * @param {'text'|'email'} channel - Where the reply will be sent
+ * @returns {Promise<Object>} - { reply, channel, processing_time_ms }
+ */
+export async function draftCustomerReply(question, answer, channel = 'text', provider = 'gemini') {
+    const response = await fetch(`${API_BASE}/reply`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ question, answer, channel, provider }),
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || 'Could not draft a reply');
+    }
+
+    return response.json();
+}

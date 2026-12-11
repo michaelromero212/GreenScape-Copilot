@@ -1,60 +1,121 @@
 # 🌱 GreenScape Copilot
 
-An internal AI "Knowledge Assistant" for the employees of GreenScape Lawn & Landscape, a small business offering sprinkler installs, lawn care (mowing, fertilization, seeding), and yard maintenance (tree & brush trimming). This tool ingests the company's service guides, policies, and FAQs and gives staff instant, accurate answers to customer questions using Retrieval-Augmented Generation (RAG).
+**An AI assistant that helps a small lawn-care team answer any customer question in seconds, straight from the company's own guides. One more click turns that answer into a friendly text or email the customer can read right away.**
+
+![GreenScape Copilot landing page](docs/images/main_interface.png)
+
+## 💡 The problem
+
+In a small service business, the know-how lives in a few people's heads. When a customer calls and asks *"Is my lawn safe for my dog after you spray?"*, the person who answers has three bad options:
+
+- **Guess**, and risk telling the customer something wrong.
+- **Put them on hold** while they hunt through binders and old emails.
+- **Interrupt the owner**, who is out in the field.
+
+New hires feel this most, and customers end up hearing a different answer depending on who picks up.
+
+## ✅ What GreenScape Copilot does
+
+1. **Ask in plain English**, the way the customer asked you.
+2. **Get a grounded answer** built only from GreenScape's own service guides, policies, and FAQ, showing exactly which guide it came from.
+3. **Reply to the customer in one click.** The answer becomes a warm, jargon-free text or email with the same facts, ready to copy and send.
+
+If the answer isn't in the company's documents, it says so instead of making something up.
+
+## 👥 Who it helps
+
+| Who | What changes for them |
+| --- | --- |
+| **Front desk** | Confident answers on the first call, with no hold music and no guessing. |
+| **Schedulers & sales** | The right timing for each service (overseeding, winterizing, treatments), with the source to back it up. |
+| **New hires** | Get up to speed fast without having to interrupt a manager. |
+| **The owner** | Their know-how is available even while they're out on a job. |
+| **The homeowner** | A fast, consistent, friendly answer they can trust. |
+
+---
+
+## ✨ Latest update
+
+- **📨 Customer reply drafter.** Turns any answer into a ready-to-send **text message** (with a live 320-character counter) or **email**. The draft stays editable, and a **Copy** button sits next to it. It is driven by a new versioned prompt (`customer_reply@v1`) that only sees the already-grounded answer, so it can change the *tone* but not the *facts*.
+- **🛡️ Trust signals on every answer.** A "From N company guides" badge, and a **match score** on each source showing how closely it fits the question. Previously the API returned no relevance scores, so the retriever now computes them.
+- **🌿 A look that matches the business.** New GreenScape green palette, a leaf logo, a landing page that explains the tool in one sentence, and loading skeletons.
+- **🐛 Fixed a retrieval bug.** Retrieved passages were repeating the same sentence two or three times. Two causes: the chunker re-applied its overlap at every level of recursion, and the text cleaner flattened paragraph breaks, so splitting never followed the document's structure. Both are fixed, with a regression test that fails on the old code.
+
+---
 
 ## 📸 Screenshots
 
-### Main Interface
-The clean, modern interface features a consolidated AI connection status pill in the header showing the active LLM provider (Google Gemini), a search input, and quick-action example questions to get started instantly.
+### Ask a question and get a grounded answer
+A plain-English question returns a short answer, a **"From N company guides"** badge, a one-click **Copy**, and AI-suggested follow-ups customers often ask next.
 
-![Main Interface](docs/images/main_interface.png)
+![Answer with follow-ups](docs/images/query_with_followups.png)
+
+### Reply to the customer in one click
+Choose **Text message** or **Email** and the assistant rewrites the answer for the homeowner. It keeps the same facts and adds no new prices or promises. Edit it if you like, then copy and send.
+
+![Customer reply drafter](docs/images/customer_reply.png)
+
+### See exactly where every answer came from
+Each source shows the guide it came from and how closely it matched the question. **Summarize with AI** adds a short summary, topic tags, and a reading-level rating.
+
+![Sources with match scores and AI summary](docs/images/ai_analysis.png)
+
+### "How it works," written for the business owner
+A plain-language page, with no jargon, explaining what the assistant does, where it helps, and why its answers can be trusted.
+
+![How it works page](docs/images/how_it_works.png)
+
+<details>
+<summary><strong>Full page view</strong></summary>
+
+![Full interface](docs/images/full_interface.png)
+
+</details>
 
 ---
 
-### Smart Query with RAG-Powered Answers
-Ask any question and receive AI-generated answers grounded in your knowledge base. Answers are rendered with full markdown formatting, and the system retrieves the most relevant source chunks with relevance scores.
+## 🤝 How I built it with AI
 
-![Query with Follow-ups](docs/images/query_with_followups.png)
+This project was built through a long back-and-forth with **Claude** (Claude Code). Recent commits carry a `Co-Authored-By: Claude` trailer. It has been rebuilt several times as I learned what mattered:
+
+| Stage | What changed |
+| --- | --- |
+| **1. Prototype** | A Streamlit RAG demo over IT professional-services docs. |
+| **2. Real app** | Rewritten as React + FastAPI, with text chunking and pluggable LLM providers. |
+| **3. AI features** | Follow-up questions, AI document summaries, live model status, then security hardening (rate limits, input validation, security headers). |
+| **4. Prompt engineering** | Versioned prompts, an A/B eval harness, and guardrails against prompt injection and PII leaks. |
+| **5. Real people** | Repurposed for a small lawn-care business, with the "How it works" page rewritten for a non-technical owner. |
+| **6. This update** | Customer reply drafter, trust signals, a refreshed look, and the chunking bug fix. |
+
+A few loops where going back and forth until it actually worked mattered:
+
+- **The status light was quietly spending the free API quota.** Every connection check sent Gemini a real "Say OK" request, so a few page refreshes used up the free tier's ~20 requests a day and the light got stuck on "disconnected." The connection is now checked by listing available models, which uses no generation requests at all.
+- **"It's just a blank page."** Opening `index.html` directly showed nothing. Instead of adding more setup instructions, the backend now serves the built UI, so one command and one URL run everything.
+- **Repeated sentences in the sources.** While reviewing screenshots for this update, I noticed source passages repeating the same line three times. I traced it to the chunker and the cleaner, fixed both, rebuilt the index, and added a test that fails on the old code so it can't come back.
+- **A friendlier reply without invented facts.** The reply prompt is deliberately fed only the verified answer, never raw documents. It is told not to add prices, dates, or promises, and its design rationale lives next to the prompt in [`app/prompts/library.py`](app/prompts/library.py).
 
 ---
-
-### AI Document Analysis
-Click "Analyze with AI" on any retrieved source to get an instant summary, relevant topic tags, and a complexity rating (beginner/intermediate/advanced) — helping you quickly assess document relevance without reading the full text.
-
-![AI Document Analysis](docs/images/ai_analysis.png)
-
----
-
-### Full Interface with Source Citations
-The complete view shows AI-powered answers with intelligent source citations from the company knowledge base (service guides, field SOPs, the office handbook, and the customer-service FAQ), each linked to their original chunk and source file.
-
-![Full Interface](docs/images/full_interface.png)
 
 ## 🚀 Features
 
-### Core Functionality
--   **RAG Architecture**: Retrieves relevant context from ingested docs before answering.
--   **Local AI**: Uses a free, local Hugging Face model (`LaMini-Flan-T5`) for privacy and cost-efficiency.
--   **Vector Search**: Powered by ChromaDB with Sentence-Transformers embeddings.
--   **Modern React UI**: Clean, responsive interface with real-time status indicators and example queries.
--   **FastAPI Backend**: High-performance async API with automatic documentation.
--   **Source Citations**: Every answer includes references to the source documents with relevance scores.
+### Core
+-   **Retrieval-Augmented Generation (RAG)**: finds the most relevant passages in the company's documents before answering, so answers are grounded in real policy.
+-   **Source citations with match scores**: every answer shows which guides it used and how closely each one matched.
+-   **Customer-ready replies**: one click rewrites an answer as a friendly text or email.
+-   **Pluggable models**: Google Gemini by default. OpenAI, Anthropic, and Hugging Face (including a free local model) are optional.
+-   **React + FastAPI**: a fast, responsive UI and a documented API.
 
-### 🆕 New AI-Powered Features
--   **💬 Smart Follow-up Questions**: AI automatically generates 3 contextual follow-up questions after each query
--   **📝 AI Document Analysis**: Click "Analyze with AI" on any source to get:
-    - Concise 2-3 sentence summaries
-    - Relevant topic tags
-    - Complexity rating (beginner/intermediate/advanced)
--   **🔌 AI Connection Status**: Real-time monitoring of LLM provider health with visual indicators
--   **🎯 Interactive Question Chips**: Click any follow-up question to instantly trigger a new query
+### AI-powered extras
+-   **💬 Follow-up questions**: three related questions the customer is likely to ask next, each clickable.
+-   **📝 Summarize with AI**: a short summary, topic tags, and a reading-level rating for any source.
+-   **🔌 Live model status**: a header indicator showing whether the AI provider is reachable.
 
-### 🧪 Prompt Engineering Layer
-The prompts are treated as versioned, testable artifacts rather than inline strings — the core of a disciplined prompt-engineering workflow:
--   **📚 Versioned Prompt Library** (`app/prompts/library.py`): Every prompt is a named, versioned `PromptTemplate` recording its **technique** (zero-shot, few-shot, chain-of-thought, structured output) and a written **rationale** for its design.
--   **🔬 A/B Evaluation Harness** (`app/eval/`): Runs each prompt variant against a golden dataset and scores it on citation accuracy, format adherence, grounding/faithfulness, keyword recall, and appropriate refusal — a data-driven loop for measuring prompt changes. Runs offline (free, deterministic) or against a live provider.
--   **🧱 Structured Outputs**: Capable models (Gemini/OpenAI/Anthropic) use a strict-JSON contract with native JSON mode; small local models fall back to delimiter parsing.
--   **🛡️ Safety Guardrails** (`app/prompts/guardrails.py`): Prompt-injection detection (blocks override/jailbreak attempts), PII redaction (emails, SSNs, API tokens), and untrusted-context fencing to defend against *indirect* injection via poisoned documents.
+### 🧪 Prompt-engineering layer
+Prompts are treated as versioned, testable artifacts rather than inline strings:
+-   **📚 Versioned prompt library** (`app/prompts/library.py`): every prompt is a named, versioned `PromptTemplate` recording its **technique** (zero-shot, few-shot, chain-of-thought, structured output) and a written **rationale**.
+-   **🔬 A/B evaluation harness** (`app/eval/`): runs prompt variants against a golden dataset and scores citation accuracy, format adherence, grounding, keyword recall, and appropriate refusal. Runs offline (free, deterministic) or against a live provider.
+-   **🧱 Structured outputs**: capable models use a strict-JSON contract with native JSON mode, and small local models fall back to delimiter parsing.
+-   **🛡️ Guardrails** (`app/prompts/guardrails.py`): blocks prompt-injection attempts, redacts PII (emails, SSNs, card numbers, API tokens), and fences retrieved text as untrusted data to defend against poisoned documents. The customer-reply prompt goes through the same guardrails.
 
 ```bash
 # Compare prompt variants offline (no API key needed):
@@ -64,14 +125,13 @@ python -m app.eval.runner
 python -m app.eval.runner --provider gemini --save results.json
 ```
 
-### 🔒 Security & Best Practices
--   **Prompt-Injection Defense**: Adversarial inputs blocked before reaching the LLM; retrieved context fenced as untrusted data
--   **PII Redaction**: Emails, SSNs, credit cards, and API tokens scrubbed before any third-party API call
--   **Input Validation**: Max length limits (500 chars for queries, 5000 for analysis)
--   **Rate Limiting**: 20 requests/min for queries, 10/min for analysis to prevent abuse
--   **Security Headers**: X-Frame-Options, X-Content-Type-Options, XSS Protection
--   **Strict CORS**: Limited to specific origins, methods, and headers
--   **Dependency Pinning**: All package versions locked for reproducible builds
+### 🔒 Security
+-   **Prompt-injection defense**: adversarial inputs are blocked before reaching the LLM.
+-   **PII redaction**: personal data is scrubbed before any third-party API call.
+-   **Input validation**: 500 characters for questions, 4,000 for reply drafts, 5,000 for analysis.
+-   **Rate limiting**: 20/min for questions, 10/min for analysis and reply drafts.
+-   **Security headers & strict CORS**: OWASP-recommended headers, with CORS limited to known origins.
+-   **Pinned dependencies** for reproducible builds.
 
 ## 🛠️ Tech Stack
 
@@ -79,6 +139,7 @@ python -m app.eval.runner --provider gemini --save results.json
 -   **Frontend**: React 18 + Vite
 -   **LLM**: Google Gemini (`gemini-3.5-flash`) by default; pluggable OpenAI, Anthropic, and local/API Hugging Face (`LaMini-Flan-T5-248M`) providers. Override the Gemini model with the `GEMINI_MODEL` env var.
 -   **Prompt Engineering**: Versioned prompt library + offline A/B eval harness + injection/PII guardrails
+-   **Frontend tooling**: `react-markdown` for answer formatting, no UI framework (hand-written CSS design tokens)
 -   **Vector Store**: ChromaDB
 -   **Embeddings**: Sentence Transformers (`all-MiniLM-L6-v2`)
 
@@ -142,73 +203,70 @@ python -m app.eval.runner --provider gemini --save results.json
     > Tip: `npm run dev` alone (without the backend) will show "unknown error" on every
     > query, because there's no API to answer it. Use `./dev.sh`, which starts both.
 
-## 👥 How the Team Uses This
-
-This tool helps front-desk staff and crews answer customer questions consistently, without hunting down the owner or a veteran employee.
-
-### 1. The Front Desk 🛠️
-**Scenario**: A customer calls after a fertilization visit.
--   **Query**: *"How long until my lawn is safe for pets after a treatment?"*
--   **Result**: The Copilot answers "until it's fully dry, about 1–2 hours," citing `fertilization_weed_control.md`.
--   **Benefit**: A confident, correct answer on the spot — no guessing.
-
-### 2. The Scheduler 🗓️
-**Scenario**: Booking fall services.
--   **Query**: *"When is the best time to overseed a lawn?"*
--   **Result**: Recommends early fall, citing `seeding_aeration.md`.
--   **Benefit**: Sets the right expectation and books the service in the right season.
-
-### 3. The Sales Rep 🌱
-**Scenario**: A homeowner asks about sprinkler upkeep.
--   **Query**: *"Why do sprinkler systems need to be winterized?"*
--   **Result**: Explains that trapped water freezes and cracks pipes, citing `sprinkler_system_guide.md`.
--   **Benefit**: Turns a question into an upsell for a winterization visit.
-
-## 🔄 Ingestion Workflow
-
-To add new knowledge:
-1.  Place `.md`, `.txt`, or `.ipynb` files in `data/example_inputs/`.
-2.  Use the API endpoint to trigger ingestion:
+6.  **Load the knowledge base** (first run, or after pulling this update, since chunking changed):
     ```bash
     curl -X POST http://localhost:8000/api/ingest \
       -H "Content-Type: application/json" \
       -d '{"directory": "data/example_inputs"}'
     ```
-3.  The system automatically chunks, embeds, and indexes the new content.
 
-> **Tip**: Check `http://localhost:8000/api/stats` to see the current document count in the knowledge base.
+## 🗂️ Real questions it handles
 
-## 🔐 Security
+### 1. The front desk 🛠️
+A customer calls after a fertilization visit.
+-   **Query**: *"How long until my lawn is safe for pets after a treatment?"*
+-   **Answer**: "until it's fully dry, about 1–2 hours," citing `fertilization_weed_control.md`.
+-   **Reply**: one click turns it into a friendly text for the homeowner.
 
-This project implements enterprise-grade security practices:
+### 2. The scheduler 🗓️
+Booking fall services.
+-   **Query**: *"When is the best time to overseed a lawn?"*
+-   **Answer**: early fall, citing `seeding_aeration.md`, so the service is booked in the right season.
 
-- **API Rate Limiting**: Prevents abuse with configurable limits per endpoint
-- **Input Validation**: Automatic validation of all user inputs with Pydantic
-- **Security Headers**: OWASP-recommended headers to prevent common web vulnerabilities
-- **CORS Protection**: Strict cross-origin policies for production deployments
-- **Environment Isolation**: Sensitive credentials via environment variables only
+### 3. The sales rep 🌱
+A homeowner asks about sprinkler upkeep.
+-   **Query**: *"Why do sprinkler systems need to be winterized?"*
+-   **Answer**: trapped water freezes and cracks pipes, citing `sprinkler_system_guide.md`. The question becomes a winterization booking.
 
-> ⚠️ **Important**: Never commit `.env` files. Always rotate API keys if accidentally exposed.
+## 🔄 Adding knowledge
 
-## 📚 API Endpoints
+1.  Drop `.md`, `.txt`, or `.ipynb` files into `data/example_inputs/`.
+2.  Trigger ingestion:
+    ```bash
+    curl -X POST http://localhost:8000/api/ingest \
+      -H "Content-Type: application/json" \
+      -d '{"directory": "data/example_inputs"}'
+    ```
+3.  Documents are cleaned (paragraph structure kept), split into overlapping ~800-character chunks, embedded, and indexed.
 
-### Core Endpoints
-- `POST /api/query` - Ask a question (rate limit: 20/min)
-- `POST /api/analyze` - Analyze document text (rate limit: 10/min)  
-- `GET /api/ai-status` - Check LLM connection status
-- `POST /api/ingest` - Add documents to knowledge base
-- `GET /api/health` - System health check
-- `GET /api/stats` - Knowledge base statistics
+> **Tip**: `http://localhost:8000/api/stats` shows how many chunks are in the knowledge base.
 
-Full API documentation available at `http://localhost:8000/api/docs`
+## 📚 API endpoints
+
+- `POST /api/query`: ask a question and get the answer, sources with match scores, and follow-ups (20/min)
+- `POST /api/reply`: turn an answer into a customer-ready text or email (10/min)
+- `POST /api/analyze`: summarize a passage with tags and a reading level (10/min)
+- `GET /api/ai-status`: check the LLM connection
+- `POST /api/ingest`: add documents to the knowledge base
+- `GET /api/health`: system health check
+- `GET /api/stats`: knowledge base statistics
+
+Interactive docs: `http://localhost:8000/api/docs`
 
 ## 🧪 Testing
 
-Run the test suite:
 ```bash
 source venv/bin/activate
+pip install pytest
+
+# Fast, offline (no API keys): prompts, guardrails, reply drafting, chunking
+python -m pytest tests/test_prompt_engineering.py tests/test_chunker.py -v
+
+# Live LLM features (needs the backend running + an API key)
 python tests/test_llm_features.py
 ```
+
+> ⚠️ Never commit `.env` files. Rotate any API key that is accidentally exposed.
 
 ## 📝 License
 

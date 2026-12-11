@@ -163,6 +163,29 @@ class AnalysisResponse(BaseModel):
     processing_time_ms: Optional[float] = Field(None, description="Total processing time in milliseconds")
 
 
+# ============= Customer Reply Endpoint =============
+
+class ReplyChannel(str, Enum):
+    """Where the customer reply will be sent."""
+    TEXT = "text"
+    EMAIL = "email"
+
+
+class ReplyRequest(BaseModel):
+    """Request model for the /reply endpoint."""
+    question: str = Field(..., min_length=1, max_length=500, description="The customer's original question")
+    answer: str = Field(..., min_length=1, max_length=4000, description="The grounded answer to rewrite")
+    channel: ReplyChannel = Field(default=ReplyChannel.TEXT, description="text or email")
+    provider: LLMProvider = Field(default=LLMProvider.GEMINI, description="LLM provider to use")
+
+
+class ReplyResponse(BaseModel):
+    """Response model for the /reply endpoint."""
+    reply: str = Field(..., description="Ready-to-send message for the customer")
+    channel: ReplyChannel
+    processing_time_ms: Optional[float] = None
+
+
 # ============= AI Status Endpoint =============
 
 class AIStatusResponse(BaseModel):

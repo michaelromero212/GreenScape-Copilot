@@ -32,8 +32,8 @@ from typing import List, Dict, Any, Optional
 import openai
 import anthropic
 
-from app.prompts.library import REGISTRY
-from app.prompts.guardrails import check_user_input, wrap_untrusted_context
+from app.prompts.library import REGISTRY, CUSTOMER_REPLY_CHANNELS
+from app.prompts.guardrails import check_user_input, redact_pii, wrap_untrusted_context
 
 
 class LLMConfig:
@@ -300,6 +300,36 @@ class LLMConnector:
         except Exception as e:
             print(f"Error generating follow-up questions: {str(e)}")
             return []
+
+    # ------------------------------------------------------------------ #
+    # Customer-ready reply
+    # ------------------------------------------------------------------ #
+
+    def draft_customer_reply(self, question: str, answer: str, channel: str = "text") -> str:
+        """
+        Rewrite a grounded answer as a friendly message for the homeowner.
+
+        Only the already-grounded answer is passed in (never raw documents), so
+        the rewrite changes tone, not facts. The question goes through the same
+        injection/PII guardrails as a normal query.
+        """
+        if channel not in CUSTOMER_REPLY_CHANNELS:
+            raise ValueError(f"Unknown channel {channel!r}. Use one of {sorted(CUSTOMER_REPLY_CHANNELS)}")
+
+        guard = check_user_input(question)
+        if guard.blocked:
+            return "Sorry, I can't draft a reply for that request."
+        safe_answer, _ = redact_pii(answer)
+
+        template = REGISTRY.get("customer_reply")
+        system_prompt, user_prompt = template.render(
+            channel_rules=CUSTOMER_REPLY_CHANNELS[channel],
+            question=guard.text,
+            answer=safe_answer,
+        )
+        reply = self._strip_thinking(self._call_provider(system_prompt, user_prompt))
+        # Drop a stray "Message:" label if the model echoes it.
+        return re.sub(r"^\s*Message\s*:\s*", "", reply, flags=re.I).strip()
 
     # ------------------------------------------------------------------ #
     # Document analysis (structured output where supported)

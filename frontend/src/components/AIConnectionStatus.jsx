@@ -49,11 +49,11 @@ function AIConnectionStatus({ provider = 'gemini', onStatusChange }) {
         if (!status) return '#6b7280'
         switch (status.status) {
             case 'connected':
-                return '#10b981'
+                return '#86EFAC'
             case 'degraded':
-                return '#f59e0b'
+                return '#FCD34D'
             case 'disconnected':
-                return '#ef4444'
+                return '#FCA5A5'
             default:
                 return '#6b7280'
         }

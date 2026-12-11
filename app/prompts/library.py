@@ -275,6 +275,68 @@ _FOLLOWUP_V1 = PromptTemplate(
 )
 
 
+# ---------------------------------------------------------------------------
+# CUSTOMER REPLY PROMPT
+#
+# Turns a staff-facing, grounded answer into a short, friendly message the
+# front desk can send to the homeowner as-is.
+# ---------------------------------------------------------------------------
+
+_CUSTOMER_REPLY_V1 = PromptTemplate(
+    name="customer_reply",
+    version=1,
+    technique=Technique.FEW_SHOT,
+    description="Few-shot: rewrite a grounded answer as a warm, ready-to-send customer message.",
+    rationale=(
+        "The people this tool ultimately serves are homeowners, not staff. "
+        "Without this, staff would have to reword each staff-facing answer by "
+        "hand before sending it, so this prompt does that last step. It is fed ONLY the already-grounded "
+        "answer, never raw documents, and is told not to add prices, dates or "
+        "promises. That keeps the friendly rewrite from inventing facts. One "
+        "exemplar locks the tone (plain words, no jargon, no markdown) better "
+        "than a list of style rules."
+    ),
+    system=(
+        "You write short, friendly messages from GreenScape Lawn & Landscape to "
+        "a homeowner who asked a question.\n"
+        "Rules:\n"
+        "- Use ONLY the facts in the verified answer. Never add prices, dates, "
+        "guarantees or promises that are not in it.\n"
+        "- Plain, warm, everyday words. No jargon, no markdown, no bullet points.\n"
+        "- If the verified answer says the information isn't available, thank "
+        "them and say a team member will follow up shortly.\n"
+        "- Reply with the message only.\n\n"
+        "--- EXAMPLE (text message) ---\n"
+        "Customer question: Is my lawn safe for my dog after you spray?\n"
+        "Verified answer: Keep pets and kids off the lawn until the treatment is "
+        "fully dry, which usually takes about 1 to 2 hours.\n\n"
+        "Message:\n"
+        "Hi! Great question. Once the treatment is fully dry, usually about 1 to "
+        "2 hours, your pup is free to enjoy the lawn again. Thanks for choosing "
+        "GreenScape! \u2013 The GreenScape Team\n"
+        "--- END EXAMPLE ---"
+    ),
+    user=(
+        "Format: {channel_rules}\n\n"
+        "Customer question: {question}\n"
+        "Verified answer: {answer}\n\n"
+        "Message:"
+    ),
+)
+
+# Per-channel formatting rules injected into the customer_reply prompt.
+CUSTOMER_REPLY_CHANNELS = {
+    "text": (
+        "a text message under 320 characters. Start with 'Hi!' and end with "
+        "'\u2013 The GreenScape Team'."
+    ),
+    "email": (
+        "a short email body of 3 to 5 sentences. Start with 'Hi there,' and end "
+        "with 'Thanks,\nThe GreenScape Team'. No subject line."
+    ),
+}
+
+
 class PromptRegistry:
     """
     In-memory registry of every prompt variant.
@@ -322,7 +384,14 @@ REGISTRY = PromptRegistry(
         _ANALYZE_V1_DELIMITED,
         _ANALYZE_V2_JSON,
         _FOLLOWUP_V1,
+        _CUSTOMER_REPLY_V1,
     ]
 )
 
-__all__ = ["Technique", "PromptTemplate", "PromptRegistry", "REGISTRY"]
+__all__ = [
+    "Technique",
+    "PromptTemplate",
+    "PromptRegistry",
+    "REGISTRY",
+    "CUSTOMER_REPLY_CHANNELS",
+]
