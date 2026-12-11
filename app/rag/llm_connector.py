@@ -5,7 +5,7 @@ LLM Connector Module
 Multi-provider LLM connector for RAG answer generation.
 
 Providers:
-    - Google Gemini (gemini-2.5-flash)          <- primary
+    - Google Gemini (gemini-3.8-flash)          <- primary
     - OpenAI (GPT-4o-mini)
     - Anthropic (Claude)
     - Hugging Face Local (LaMini-Flan-T5)
@@ -39,10 +39,11 @@ from app.prompts.guardrails import check_user_input, redact_pii, wrap_untrusted_
 class LLMConfig:
     """Centralized LLM configuration."""
 
-    # gemini-3.5-flash: latest fast model, supports JSON structured output.
-    # Override with the GEMINI_MODEL env var (e.g. gemini-2.5-flash-lite for a
-    # more generous free-tier quota).
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+    # gemini-3.8-flash: newest stable Flash model, supports JSON structured
+    # output. Override with the GEMINI_MODEL env var, e.g. gemini-3.5-flash-lite
+    # for a more generous free-tier quota, or gemini-flash-latest to always
+    # track Google's newest Flash release (so a retired model never breaks it).
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     OPENAI_MODEL = "gpt-4o-mini"  # Cost-effective default
     ANTHROPIC_MODEL = "claude-3-haiku-20240307"
     HUGGINGFACE_API_MODEL = "google/flan-t5-base"  # Publicly available, fast
