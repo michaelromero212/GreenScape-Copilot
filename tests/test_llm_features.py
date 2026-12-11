@@ -111,7 +111,7 @@ def main():
             return
     except requests.exceptions.ConnectionError:
         print("❌ Cannot connect to backend. Please start the server:")
-        print("   cd /path/to/PS-Knowledge-Copilot")
+        print("   cd /path/to/GreenScape-Copilot")
         print("   source venv/bin/activate")
         print("   uvicorn app.api.main:app --reload --port 8000")
         return

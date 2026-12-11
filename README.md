@@ -190,8 +190,8 @@ python -m app.eval.runner --suite all --provider gemini --delay 1 --save docs/ev
 
 1.  **Clone the repository**:
     ```bash
-    git clone <repo-url>
-    cd PS-Knowledge-Copilot
+    git clone https://github.com/michaelromero212/GreenScape-Copilot.git
+    cd GreenScape-Copilot
     ```
 
 2.  **Create Virtual Environment & Install Backend Dependencies**:

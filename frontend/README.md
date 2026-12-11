@@ -1,6 +1,6 @@
-# PS Knowledge Copilot - React Frontend
+# GreenScape Copilot - React Frontend
 
-Modern React + Vite frontend for the PS Knowledge Copilot.
+Modern React + Vite frontend for GreenScape Copilot.
 
 ## Quick Start
 

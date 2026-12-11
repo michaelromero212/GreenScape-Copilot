@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# One-command dev startup for PS Knowledge Copilot.
+# One-command dev startup for GreenScape Copilot.
 #
 # Starts BOTH servers together:
 #   - FastAPI backend on :8000 (auto pre-warms the Gemini connection on boot)
