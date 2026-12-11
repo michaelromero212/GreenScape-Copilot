@@ -92,9 +92,14 @@ def refusal_score(answer: str) -> float:
     refusal_markers = [
         "insufficient", "not contain", "no relevant", "cannot answer",
         "don't have", "do not have", "not enough", "unable to", "not covered",
-        "not provided", "no information",
+        "not provided", "not provide", "no information",
+        # Common correct phrasings the first list missed.
+        "not mention", "doesn't mention", "don't mention", "isn't mentioned", "not listed",
+        "isn't listed", "doesn't list", "not include", "doesn't include",
+        "not specified", "doesn't specify", "does not specify", "not available in",
     ]
-    lowered = answer.lower()
+    # Normalize curly apostrophes, which models often emit ("don\u2019t").
+    lowered = answer.lower().replace("\u2019", "'")
     return 1.0 if any(m in lowered for m in refusal_markers) else 0.0
 
 

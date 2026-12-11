@@ -44,6 +44,12 @@ class LLMConfig:
     # for a more generous free-tier quota, or gemini-flash-latest to always
     # track Google's newest Flash release (so a retired model never breaks it).
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    # Gemini 3.x models "think" before answering, and those hidden thinking
+    # tokens count against max_output_tokens. At 1024 the eval caught customer
+    # emails being cut off mid-sentence (finish_reason=MAX_TOKENS after only
+    # ~40 visible tokens; 1 of 3 tries in a direct repro). Billing is per token actually used, so a
+    # roomy ceiling costs nothing extra on normal responses.
+    GEMINI_MAX_OUTPUT_TOKENS = 8192
     OPENAI_MODEL = "gpt-4o-mini"  # Cost-effective default
     ANTHROPIC_MODEL = "claude-3-haiku-20240307"
     HUGGINGFACE_API_MODEL = "google/flan-t5-base"  # Publicly available, fast
@@ -179,7 +185,7 @@ class LLMConnector:
             genai.configure(api_key=self.gemini_api_key)
             generation_config: Dict[str, Any] = {
                 "temperature": 0.4,
-                "max_output_tokens": 1024,
+                "max_output_tokens": LLMConfig.GEMINI_MAX_OUTPUT_TOKENS,
             }
             if json_mode:
                 # Native structured-output mode: forces valid JSON.
@@ -191,6 +197,12 @@ class LLMConnector:
                 generation_config=generation_config,
             )
             response = model.generate_content(user_prompt)
+            finish = response.candidates[0].finish_reason.name if response.candidates else "UNKNOWN"
+            if finish == "MAX_TOKENS":
+                # Never fail silently: a truncated answer or customer message
+                # looks fine at a glance but ends mid-sentence.
+                print(f"⚠️ Gemini response hit max_output_tokens "
+                      f"({LLMConfig.GEMINI_MAX_OUTPUT_TOKENS}); output may be truncated.")
             return response.text
         except Exception as e:
             return f"Error calling Gemini: {str(e)}"

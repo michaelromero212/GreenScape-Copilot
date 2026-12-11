@@ -207,6 +207,48 @@ def test_retriever_similarity_from_squared_l2():
     assert Retriever._similarity(5.0) == 0.0      # clamped
 
 
+# --------------------------------------------------------------------------- #
+# Eval: customer-reply scoring
+# --------------------------------------------------------------------------- #
+
+def _pet_case():
+    from app.eval.dataset import GOLDEN_CASES
+    return next(c for c in GOLDEN_CASES if c.id == "pet-safe-after-treatment")
+
+
+def test_reply_scorer_passes_faithful_text():
+    from app.eval.runner import score_customer_reply
+    case = _pet_case()
+    answer = "Keep pets off the lawn until it is fully dry, usually 1 to 2 hours."
+    reply = "Hi! Once it's fully dry, usually 1 to 2 hours, your dog can enjoy the lawn. \u2013 The GreenScape Team"
+    assert score_customer_reply(reply, case, answer, "text") == {
+        "facts_kept": 1.0, "no_new_numbers": 1.0, "within_limit": 1.0, "signed_off": 1.0,
+    }
+
+
+def test_reply_scorer_flags_invented_numbers_and_prices():
+    from app.eval.runner import score_customer_reply
+    case = _pet_case()
+    answer = "Keep pets off the lawn until it is fully dry, usually 1 to 2 hours."
+    assert score_customer_reply("Wait 4 hours. The GreenScape Team", case, answer, "text")["no_new_numbers"] == 0.0
+    assert score_customer_reply("Only $49! The GreenScape Team", case, answer, "text")["no_new_numbers"] == 0.0
+
+
+def test_reply_scorer_enforces_text_length_only_for_texts():
+    from app.eval.runner import score_customer_reply
+    case = _pet_case()
+    long_reply = "dry " * 100 + "The GreenScape Team"
+    assert score_customer_reply(long_reply, case, "dry", "text")["within_limit"] == 0.0
+    assert score_customer_reply(long_reply, case, "dry", "email")["within_limit"] == 1.0
+
+
+def test_refusal_score_accepts_common_phrasings():
+    assert scorers.refusal_score("Our guides don't mention snow plowing.") == 1.0
+    assert scorers.refusal_score("Pricing isn't listed in the documents.") == 1.0
+    assert scorers.refusal_score("Our guides don\u2019t mention office hours.") == 1.0
+    assert scorers.refusal_score("The context does not provide information about pools.") == 1.0
+
+
 if __name__ == "__main__":
     import subprocess
     subprocess.run([sys.executable, "-m", "pytest", __file__, "-v"])

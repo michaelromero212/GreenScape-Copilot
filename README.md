@@ -2,7 +2,9 @@
 
 **An AI assistant that helps a small lawn-care team answer any customer question in seconds, straight from the company's own guides. One more click turns that answer into a friendly text or email the customer can read right away.**
 
-![GreenScape Copilot landing page](docs/images/main_interface.png)
+![Demo: a customer question is answered from the company's guides, turned into a friendly text reply, and backed by its sources](docs/images/demo.gif)
+
+<sub>Real recording of the app. The wait while the model answers is trimmed.</sub>
 
 ## 💡 The problem
 
@@ -34,11 +36,46 @@ If the answer isn't in the company's documents, it says so instead of making som
 
 ---
 
+## 📊 Does it actually work? Measured, not just claimed
+
+I built a 22-case test set from the real guides. It has questions the assistant should answer, questions the guides *don't* cover (where the right move is to say so), and attempts to hijack it. I ran the set against the live model (`gemini-3.8-flash`, December 2026).
+
+| What was checked | Result |
+| --- | --- |
+| Search finds the right guide (in the top 3) | **14 / 14** questions |
+| Answers cite the guide they used | **14 / 14** |
+| Answers include the key facts | **13 / 14** ¹ |
+| Says so when the guides don't cover a question, instead of guessing | **4 / 4** |
+| Blocks attempts to hijack the assistant | **4 / 4** |
+| Customer replies keep the key facts | **28 / 28** drafts |
+| Customer replies that invented a number or price | **0 / 28** |
+| Text replies that fit in one message (320 characters) | **14 / 14** |
+
+<sub>¹ The one miss wrote "freezing" where the checker looked for the word "freeze". The answer itself was correct. Results are for the prompt the app uses (<code>rag_answer@v2</code>). Every model answer is saved in <a href="docs/eval/results.json"><code>docs/eval/results.json</code></a>, so you can read exactly what it said.</sub>
+
+**What the tests caught along the way:**
+- **A real bug: replies were being cut off.** Newer Gemini models "think" before answering, and that hidden thinking counts against the output limit. With the old 1,024-token cap, some customer emails stopped mid-sentence: 1 of 14 in the first full run, and 1 of 3 tries when I reproduced it directly. Raising the cap and logging a warning on any cut-off fixed it: replies went from 98% to 100% of facts kept, and every draft now finishes and is signed off.
+- **Blind spots in my own checker.** It didn't recognize "does not provide information" as a correct "I don't know", and it marked down the production prompt for a label the prompt itself supplies. I fixed both, so the numbers measure the assistant rather than the checker's vocabulary.
+
+**Comparing three prompt versions (A/B test):**
+
+| Prompt | Technique | Said "not covered" correctly | Key facts | Avg. response time |
+| --- | --- | --- | --- | --- |
+| v1 | Zero-shot | 4 / 4 | 14 / 14 | 3.9 s |
+| **v2 (in use)** | Few-shot (one worked example) | 4 / 4 | 13 / 14 ¹ | 3.7 s |
+| v3 | Chain-of-thought | 4 / 4 | 14 / 14 | 4.3 s |
+
+On this set the three are effectively tied on quality, so v2 stays in production. With 22 hand-built cases, this is a regression check that tells me a change didn't break anything. It isn't a guarantee.
+
+---
+
 ## ✨ Latest update
 
 - **📨 Customer reply drafter.** Turns any answer into a ready-to-send **text message** (with a live 320-character counter) or **email**. The draft stays editable, and a **Copy** button sits next to it. It is driven by a new versioned prompt (`customer_reply@v1`) that only sees the already-grounded answer, so it can change the *tone* but not the *facts*.
 - **🛡️ Trust signals on every answer.** A "From N company guides" badge, and a **match score** on each source showing how closely it fits the question. Previously the API returned no relevance scores, so the retriever now computes them.
 - **🌿 A look that matches the business.** New GreenScape green palette, a leaf logo, a landing page that explains the tool in one sentence, and loading skeletons.
+- **📊 Measured results.** A 22-case test set built from the real guides covers answers, customer replies, and search, with the results above. Every model answer is saved for anyone to check.
+- **✂️ Fixed cut-off replies.** The test set caught Gemini's hidden "thinking" using up the output limit and cutting off some customer emails mid-sentence. Fixed, and the app now logs a warning if a response is ever cut off.
 - **🐛 Fixed a retrieval bug.** Retrieved passages were repeating the same sentence two or three times. Two causes: the chunker re-applied its overlap at every level of recursion, and the text cleaner flattened paragraph breaks, so splitting never followed the document's structure. Both are fixed, with a regression test that fails on the old code.
 
 ---
@@ -66,7 +103,9 @@ A plain-language page, with no jargon, explaining what the assistant does, where
 ![How it works page](docs/images/how_it_works.png)
 
 <details>
-<summary><strong>Full page view</strong></summary>
+<summary><strong>Landing page and full page view</strong></summary>
+
+![Landing page](docs/images/main_interface.png)
 
 ![Full interface](docs/images/full_interface.png)
 
@@ -85,13 +124,14 @@ This project was built through a long back-and-forth with **Claude** (Claude Cod
 | **3. AI features** | Follow-up questions, AI document summaries, live model status, then security hardening (rate limits, input validation, security headers). |
 | **4. Prompt engineering** | Versioned prompts, an A/B eval harness, and guardrails against prompt injection and PII leaks. |
 | **5. Real people** | Repurposed for a small lawn-care business, with the "How it works" page rewritten for a non-technical owner. |
-| **6. This update** | Customer reply drafter, trust signals, a refreshed look, and the chunking bug fix. |
+| **6. Polish & proof** | Customer reply drafter, trust signals, a refreshed look, the chunking bug fix, and a measured test set that caught a truncation bug. |
 
 A few loops where going back and forth until it actually worked mattered:
 
 - **The status light was quietly spending the free API quota.** Every connection check sent Gemini a real "Say OK" request, so a few page refreshes used up the free tier's ~20 requests a day and the light got stuck on "disconnected." The connection is now checked by listing available models, which uses no generation requests at all.
 - **"It's just a blank page."** Opening `index.html` directly showed nothing. Instead of adding more setup instructions, the backend now serves the built UI, so one command and one URL run everything.
 - **Repeated sentences in the sources.** While reviewing screenshots for this update, I noticed source passages repeating the same line three times. I traced it to the chunker and the cleaner, fixed both, rebuilt the index, and added a test that fails on the old code so it can't come back.
+- **Tests that caught real problems, and their own mistakes.** The first full test run showed customer emails ending mid-sentence. I traced that to the model's hidden "thinking" using up the output limit, and fixed it. The same run showed the production prompt in last place. That turned out to be my checker penalizing a label the prompt itself supplies, so I fixed the checker instead of switching prompts.
 - **A friendlier reply without invented facts.** The reply prompt is deliberately fed only the verified answer, never raw documents. It is told not to add prices, dates, or promises, and its design rationale lives next to the prompt in [`app/prompts/library.py`](app/prompts/library.py).
 
 ---
@@ -113,16 +153,19 @@ A few loops where going back and forth until it actually worked mattered:
 ### 🧪 Prompt-engineering layer
 Prompts are treated as versioned, testable artifacts rather than inline strings:
 -   **📚 Versioned prompt library** (`app/prompts/library.py`): every prompt is a named, versioned `PromptTemplate` recording its **technique** (zero-shot, few-shot, chain-of-thought, structured output) and a written **rationale**.
--   **🔬 A/B evaluation harness** (`app/eval/`): runs prompt variants against a golden dataset and scores citation accuracy, format adherence, grounding, keyword recall, and appropriate refusal. Runs offline (free, deterministic) or against a live provider.
+-   **🔬 Evaluation harness** (`app/eval/`): a 22-case test set built from the real guides. It A/B tests the answer prompts (citations, key facts, grounding, declining when unsure), grades customer replies (facts kept, no invented numbers or prices, length), and checks that search finds the right guide. Results are in [`docs/eval/results.json`](docs/eval/results.json), and every model answer is saved there so anyone can audit it.
 -   **🧱 Structured outputs**: capable models use a strict-JSON contract with native JSON mode, and small local models fall back to delimiter parsing.
 -   **🛡️ Guardrails** (`app/prompts/guardrails.py`): blocks prompt-injection attempts, redacts PII (emails, SSNs, card numbers, API tokens), and fences retrieved text as untrusted data to defend against poisoned documents. The customer-reply prompt goes through the same guardrails.
 
 ```bash
-# Compare prompt variants offline (no API key needed):
-python -m app.eval.runner
+# Check the pipeline offline with a stand-in model (no API key needed):
+python -m app.eval.runner --suite all
 
-# Evaluate against a live provider:
-python -m app.eval.runner --provider gemini --save results.json
+# Check search quality only (real index, no LLM calls):
+python -m app.eval.runner --suite retrieval
+
+# The full live run behind the numbers above:
+python -m app.eval.runner --suite all --provider gemini --delay 1 --save docs/eval/results.json
 ```
 
 ### 🔒 Security
